@@ -3,6 +3,9 @@
 # A @library Rule describes policy specific to the library.
 # Logical key steps serialize an RFC 9651 String. Wire value steps send the
 # literal DocString as one field value, not as separate HTTP field lines.
+# For default cases, omit rejectCrossKeyFingerprintMatches from the options.
+# Observe accepted keys at the claim boundary and handler entries at handler
+# entry. Attribute each observation to the request that caused it.
 Feature: Idempotency-Key Header Target
   This feature describes the target for a future release, not released behavior.
 
@@ -18,7 +21,8 @@ Feature: Idempotency-Key Header Target
     Scenario: A quoted Idempotency-Key is accepted
       Given a logical Idempotency-Key "8e03978e-40d5-43e8-bc93-6894a57f9324"
       When I send a POST request to "/api" with body '{"foo":"bar"}'
-      Then 1 orders should exist in the database
+      Then the request should be accepted under the key "8e03978e-40d5-43e8-bc93-6894a57f9324"
+      And 1 orders should exist in the database
 
     Scenario: An embedded comma is part of one key
       Given the Idempotency-Key wire value is
@@ -53,16 +57,20 @@ Feature: Idempotency-Key Header Target
     Scenario: A second key runs after the first request completes
       Given a logical Idempotency-Key "key1-12345678901234567"
       And I previously sent a POST request to "/api" with body '{"foo":"bar"}'
-      And a logical Idempotency-Key "key2-12345678901234567"
+      Then the request should be accepted under the key "key1-12345678901234567"
+      Given a logical Idempotency-Key "key2-12345678901234567"
       When I send a POST request to "/api" with body '{"foo":"bar"}'
-      Then 2 orders should exist in the database
+      Then the request should be accepted under the key "key2-12345678901234567"
+      And 2 orders should exist in the database
 
     Scenario: A second key runs while the first request is in flight
       Given a logical Idempotency-Key "key1-12345678901234567"
       And a POST request to "/api" with body '{"foo":"bar"}' is paused in the handler
-      And a logical Idempotency-Key "key2-12345678901234567"
+      Then the request should be accepted under the key "key1-12345678901234567"
+      Given a logical Idempotency-Key "key2-12345678901234567"
       When I send a POST request to "/api" with body '{"foo":"bar"}'
-      Then 1 orders should exist in the database
+      Then the request should be accepted under the key "key2-12345678901234567"
+      And 1 orders should exist in the database
       When I let the paused request finish
       Then 2 orders should exist in the database
 
@@ -80,6 +88,8 @@ Feature: Idempotency-Key Header Target
     Scenario: Same-key retry does not create another resource
       Given a logical Idempotency-Key "abc123456789012345678"
       And I previously sent a POST request to "/api" with body '{"foo":"bar"}'
+      Then the original operation should have completed successfully
+      And 1 orders should exist in the database
       When I send a POST request to "/api" with body '{"foo":"bar"}'
       Then 1 orders should exist in the database
 
@@ -240,6 +250,13 @@ Feature: Idempotency-Key Header Target
       And the response type field should be "https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-07#section-2.1"
       And 0 orders should exist in the database
 
+    Scenario: An absent optional field lets the request run without a key
+      Given the middleware does not require an Idempotency-Key
+      When I send a POST request to "/api" without an Idempotency-Key header
+      Then the response status should be 200
+      And the request should not be accepted under an idempotency key
+      And the handler entry count for the request should be 1
+
     Scenario: A bare token returns 400 even when the field is optional
       Given the middleware does not require an Idempotency-Key
       And the Idempotency-Key wire value is
@@ -247,8 +264,9 @@ Feature: Idempotency-Key Header Target
         payment-instruction-123456
         """
       When I send a POST request to "/api" with body '{"foo":"bar"}'
-      Then the response status should be 400
-      And 0 orders should exist in the database
+      Then the response should be the 400 key validation problem of type "https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-07#section-2.1"
+      And the request should not be accepted under an idempotency key
+      And the handler entry count for the request should be 0
 
     Scenario: Two combined values return 400 even when the field is optional
       Given the middleware does not require an Idempotency-Key
@@ -257,8 +275,9 @@ Feature: Idempotency-Key Header Target
         "payment-instruction-123456", "payment-instruction-789012"
         """
       When I send a POST request to "/api" with body '{"foo":"bar"}'
-      Then the response status should be 400
-      And 0 orders should exist in the database
+      Then the response should be the 400 key validation problem of type "https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-07#section-2.1"
+      And the request should not be accepted under an idempotency key
+      And the handler entry count for the request should be 0
 
   @library
   Rule: Library policy - Stored records and exact replay
@@ -274,16 +293,26 @@ Feature: Idempotency-Key Header Target
     Scenario: A same-key retry replays the original status and body
       Given a logical Idempotency-Key "abc123456789012345678"
       And I previously sent a POST request to "/api" with body '{"foo":"bar"}'
+      Then the original operation should have completed successfully
+      And the handler entry count for the request should be 1
       When I send a POST request to "/api" with body '{"foo":"bar"}'
-      Then the response should match the previous status and body
+      Then the response should match the original status and body
+      And the handler entry count for the request should be 0
 
     Scenario: Multiple same-key retries replay without another order
       Given a logical Idempotency-Key "abc123456789012345678"
       And I previously sent a POST request to "/api" with body '{"foo":"bar"}'
+      Then the original operation should have completed successfully
+      And the handler entry count for the request should be 1
       When I send a POST request to "/api" with body '{"foo":"bar"}'
-      And I send a POST request to "/api" with body '{"foo":"bar"}'
-      And I send a POST request to "/api" with body '{"foo":"bar"}'
-      Then the response should match the previous status and body
+      Then the response should match the original status and body
+      And the handler entry count for the request should be 0
+      When I send a POST request to "/api" with body '{"foo":"bar"}'
+      Then the response should match the original status and body
+      And the handler entry count for the request should be 0
+      When I send a POST request to "/api" with body '{"foo":"bar"}'
+      Then the response should match the original status and body
+      And the handler entry count for the request should be 0
       And 1 orders should exist in the database
 
     Scenario: First request creates idempotency record
@@ -472,7 +501,7 @@ Feature: Idempotency-Key Header Target
 
     Scenario: PUT requests bypass idempotency processing
       Given a logical Idempotency-Key "abc123456789012345678"
-      When I send a PUT request to "/api" with body '{"foo":"bar"}' with body '{"foo":"bar"}'
+      When I send a PUT request to "/api" with body '{"foo":"bar"}'
       Then the response status should be 200
 
     Scenario: DELETE requests bypass idempotency processing
