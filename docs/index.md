@@ -14,8 +14,8 @@ hero:
       link: /specs/
 
 features:
-  - title: IETF Draft Spec Compliant
-    details: All idempot.dev projects implement draft-ietf-httpapi-idempotency-key-header-07 spec
+  - title: Idempotency-Key Internet-Draft
+    details: See the Internet-Draft -09 target for a future release of idempot-js.
     link: /learn/spec
   - title: Learn
     details: Understand why idempotency matters for reliable APIs
