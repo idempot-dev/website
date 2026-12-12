@@ -10,6 +10,10 @@ The `internal_reason` field refers to a payment instruction that the server appr
 
 The HTTP examples use the quoted values and default behavior of the [draft -09 target](/learn/spec). They do not describe the current idempot-js release.
 
+Before any idempotency lookup, the server authenticates the caller and authorizes access to the account. The middleware's `scope` callback returns the account ID from that authorization step, not a value taken directly from the request.
+
+A same-key replay skips the handler. The handler's database guard protects the transfer queue, not access to stored HTTP responses.
+
 ### Retry with the same key
 
 The client sends the January payment request. The amount is in cents.
@@ -88,7 +92,7 @@ The handler can queue a new transfer because the February request refers to a di
 
 ## Reserve the payment instruction and queue the transfer
 
-In this SQLite example, the handler uses the authenticated account and `internal_reason` to find an approved payment instruction. It rejects a request that does not match the approved instruction. The handler uses the account and instruction IDs from that record as the two SQL parameters.
+In this SQLite example, the handler uses the verified account and `internal_reason` to find an approved payment instruction. It rejects a request that does not match the approved instruction. The handler uses the account and instruction IDs from that record as the two SQL parameters.
 
 ```sql
 CREATE TABLE transfer_jobs (

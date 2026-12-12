@@ -44,7 +44,14 @@ The key does not depend on the database ID scheme.
 
 ## Strategy 2: database ID as key
 
-Use the transfer's numeric database ID if it is unique within the scope that the API requires.
+Use the transfer's numeric database ID only if both conditions apply:
+
+- The ID is unique within the scope that the API requires.
+- The API accepts the format and length of the decoded ID, without the wire quotes.
+
+The idempot-js target defaults to a minimum of 21 decoded characters. The wire value `"42"` decodes to two characters, so it fails that limit.
+
+If either condition fails, use the [UUID strategy](#strategy-1-random-keys).
 
 ```javascript
 // Create transfer record first
