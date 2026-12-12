@@ -51,7 +51,7 @@ export default defineConfig({
               text: "Client Key Strategies",
               link: "/learn/client-key-strategies"
             },
-            { text: "Spec Compliance", link: "/learn/spec" }
+            { text: "Idempotency-Key Internet-Draft", link: "/learn/spec" }
           ]
         }
       ],

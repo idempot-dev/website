@@ -1,10 +1,14 @@
 # Client Key Strategies
 
-The client generates idempotency keys. Both strategies create a transfer record first:
+Both strategies create a transfer record before the client sends the request. The client can retrieve the same key from that record on a retry.
 
-## Strategy 1: Random Keys
+These examples use the quoted wire format of the [draft -09 target](/learn/spec). They do not show what the current idempot-js release supports. The UUID and decimal ID contain no characters that need escapes in an [RFC 9651 String](https://www.rfc-editor.org/rfc/rfc9651.html#section-3.3.3).
 
-Create a transfer record, generate a random UUID, store it on the record:
+Use the format and expiry policy that the destination API documents. On a retry within that policy, reuse the existing transfer record. Send the same key and payload. Use an RFC 9651 serializer for other String values with the target format.
+
+## Strategy 1: random keys
+
+Generate a random [UUID (RFC 9562)](https://www.rfc-editor.org/rfc/rfc9562.html) for the transfer. Store the key on the transfer record.
 
 ```javascript
 // Create transfer record first
@@ -24,7 +28,7 @@ await fetch("/api/transfers", {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
-    "Idempotency-Key": transfer.idempotency_key
+    "Idempotency-Key": `"${transfer.idempotency_key}"`
   },
   body: JSON.stringify({
     iban: transfer.iban,
@@ -36,11 +40,18 @@ await fetch("/api/transfers", {
 });
 ```
 
-**Benefit**: No coupling between your database IDs and external API contracts — you can change your ID scheme without affecting idempotency.
+The key does not depend on the database ID scheme.
 
-## Strategy 2: Database ID as Key
+## Strategy 2: database ID as key
 
-Use the transfer's database-generated ID directly:
+Use the transfer's numeric database ID only if both conditions apply:
+
+- The ID is unique within the scope that the API requires.
+- The API accepts the format and length of the decoded ID, without the wire quotes.
+
+The idempot-js target defaults to a minimum of 21 decoded characters. The wire value `"42"` decodes to two characters, so it fails that limit.
+
+If either condition fails, use the [UUID strategy](#strategy-1-random-keys).
 
 ```javascript
 // Create transfer record first
@@ -55,14 +66,13 @@ const transfer = await db.transfers.create({
   status: "pending"
 });
 
-// Use transfer ID directly
-const idempotencyKey = transfer.id;
+const idempotencyKey = String(transfer.id);
 
 await fetch("/api/transfers", {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
-    "Idempotency-Key": idempotencyKey
+    "Idempotency-Key": `"${idempotencyKey}"`
   },
   body: JSON.stringify({
     iban: transfer.iban,
@@ -74,4 +84,4 @@ await fetch("/api/transfers", {
 });
 ```
 
-**Benefit**: Single source of truth — the transfer ID is your idempotency key.
+The client does not need a separate column for the key.

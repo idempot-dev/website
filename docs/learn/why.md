@@ -1,10 +1,10 @@
-# Why Idempotency Matters
+# Why idempotency matters
 
-In distributed systems, networks timeout, load balancers retry, users double-click. Without idempotency, these failures create duplicate transactions: double charges, duplicate orders, inconsistent state.
+A client can lose the response to a request that succeeds. Without idempotency, a retry can charge a customer twice or create a second order.
 
 ## The Problem
 
-Duplicate requests happen more often than you'd think:
+These events can cause duplicate requests:
 
 | Cause            | Example                               |
 | ---------------- | ------------------------------------- |
@@ -27,44 +27,36 @@ sequenceDiagram
     Note over Server: ❌ Duplicate created
 ```
 
-Each duplicate request creates side effects: duplicate payments, duplicate orders, corrupted data.
+In this example, the retry creates a second transfer.
 
 ## The Pattern
 
-Major APIs like Stripe and PayPal use a simple pattern to solve this:
+APIs such as Stripe and PayPal use keys to recognize retries. A client generates a unique key for each operation and sends it in the `Idempotency-Key` field. The client uses the same key and payload for a retry.
 
-1. **Client generates a unique key** — typically a UUID for each unique operation
-2. **Key sent as header** — `Idempotency-Key: <uuid>`
-3. **Server stores key + response** — in your database or cache
-4. **On duplicate request** — server returns cached response instead of reprocessing
+This example uses the quoted String syntax from [Internet-Draft -09](/learn/spec). The server stores the key and response. For a retry after completion, the server returns the stored response without a second transfer.
 
 ```mermaid
 sequenceDiagram
     participant Client
     participant Server
 
-    Client->>Server: POST /api/transfers<br/>Idempotency-Key: abc-123
+    Client->>Server: POST /api/transfers<br/>Idempotency-Key: "8e03978e-40d5-43e8-bc93-6894a57f9324"
     Note over Server: Store key, process request
     Server-->>Client: 201 Created
     Note over Client: Network timeout<br/>Client retries...
-    Client->>Server: POST /api/transfers<br/>Idempotency-Key: abc-123
+    Client->>Server: POST /api/transfers<br/>Idempotency-Key: "8e03978e-40d5-43e8-bc93-6894a57f9324"
     Note over Server: Key found<br/>Return cached response
     Server-->>Client: 201 Created
     Note over Server: ✅ No duplicate
 ```
 
-This makes any request safely retryable. The server either processes it once and caches the result, or recognizes the key and returns the previous result.
+This protection depends on the server's published policy. A retry after the key expires is outside the replay window.
 
-## Benefits
+## Different keys
 
-- **Fault tolerance**: Network interruptions don't cause duplicate transactions
-- **Simplified retry logic**: Clients can safely retry without complex deduplication
-- **Better UX**: Users don't wonder "did that go through?"
-- **API reliability**: Stripe, PayPal, and major processors all use this pattern
+In the [target for a future release](/specs/), a new key identifies a distinct request, even if the payload matches. The library's `rejectCrossKeyFingerprintMatches` opt-in can return 409 for a different key with a matching fingerprint in the same scope. The option is off by default in the target.
 
-[idempot-js](https://js.idempot.dev) implements the [IETF Idempotency-Key Header draft specification](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-07) for Node.js, Bun, and Deno applications.
-
-## Further Learning
+## Further learning
 
 <iframe width="560" height="315" src="https://www.youtube-nocookie.com/embed/29NNiZhXe2Q" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
 

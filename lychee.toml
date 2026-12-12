@@ -5,6 +5,9 @@
 accept = ["200..=299", "403"]
 include_mail = false
 
+# The verbatim IETF draft is a download, not a site-authored link source.
+exclude_path = ['(^|/)\.vitepress/dist/assets/draft-ietf-httpapi-idempotency-key-header-09\.[A-Za-z0-9_-]+\.txt$']
+
 # Third-party hosts answer slowly or intermittently. Retry before reporting a
 # broken link.
 max_retries = 3
