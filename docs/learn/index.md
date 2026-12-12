@@ -1,6 +1,6 @@
 # Learn
 
-Idempotency is essential for reliable distributed systems. When networks fail and clients retry requests, idempotency prevents duplicate transactions—no double charges, no duplicate orders.
+An API can use idempotency keys to recognize retries after a network failure. The API's replay policy defines when it reuses a stored response.
 
 ## Key Concepts
 
@@ -10,19 +10,23 @@ Every API that processes payments, creates orders, or modifies state needs idemp
 
 ### Duplicated vs Repeated Operations
 
-Idempotency protects against duplicates from retries while allowing legitimate repeated operations. Use a different idempotency key for each distinct business operation. **[Learn the difference →](/learn/duplicated-vs-repeated)**
+A retry uses the same key. A new payment instruction uses a new key. The invoice example shows how the application protects a payment if a retry uses a fresh key.
+
+[Learn the difference →](/learn/duplicated-vs-repeated)
 
 ### Client Key Strategies
 
 How should you generate idempotency keys? Learn patterns for managing keys in your client applications. **[See strategies →](/learn/client-key-strategies)**
 
-### IETF Specification
+### Idempotency-Key Internet-Draft
 
-This library implements the IETF draft standard for idempotency keys. Understanding the spec helps you implement idempotency correctly and interoperate with other systems. **[Read the spec compliance guide →](/learn/spec)**
+Draft -09 is an Internet-Draft, not an IETF standard. The guide describes the target for a future idempot-js release, not what the current release supports.
 
-## What You'll Learn
+[Read the draft and library policy guide →](/learn/spec)
 
-- The problem duplicates create in distributed systems
-- How the idempotency-key pattern works
-- What the IETF specification requires
-- Implementation details for each requirement
+## What you will learn
+
+- Why retries can create duplicate operations
+- How clients reuse a key on a retry
+- What draft -09 requires and recommends
+- Which behaviors come from library policy
