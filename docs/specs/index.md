@@ -53,7 +53,8 @@ Feature: Idempotency-Key Header Compliance
   Rule: Draft section 2.1 - The key value is a String
     The draft requires the Idempotency-Key field to be an Item Structured Header
     whose value is a String. Accepting a well-formed key is the observable half of
-    that requirement.
+    that requirement. The "section-2.1" type token in this library's key errors is
+    a convention of this library, not of the draft.
 
     Scenario: Valid Idempotency-Key is accepted
       Given an Idempotency-Key "8e03978e-40d5-43e8-bc93-6894a57f9324"
@@ -62,7 +63,7 @@ Feature: Idempotency-Key Header Compliance
 
   @draft @section:2.6
   Rule: Draft section 2.6 - Idempotency enforcement
-    The draft requires the resource to process a request it has not seen and to
+    The draft says the resource should process a request it has not seen and
     respond with the result of the previously completed operation when the same
     key and fingerprint arrive again.
 
@@ -101,10 +102,13 @@ Feature: Idempotency-Key Header Compliance
 
   @draft @section:2.7
   Rule: Draft section 2.7 - Error handling
-    The draft requires a 400 when the key is missing, a 422 when a key is reused
-    with a different payload, and a 409 when a retry arrives before the original
-    completes. Its examples show each of those carried in an RFC 9457 problem
-    document with a type, a title and a detail.
+    The draft says the resource should reply with a 400 when the key is missing, a
+    422 when a key is reused with a different payload, and a 409 when a retry
+    arrives before the original completes. Its examples show each of those carried
+    in an RFC 9457 problem document with a type, a title and a detail. The status,
+    the content type and the presence of those members come from the draft. The
+    "section-2.x" token in the type is this library's convention, so an
+    implementation with its own problem type does not match those assertions.
 
     Scenario: Missing Idempotency-Key header on POST returns 400
       When I send a POST request to "/api" without an Idempotency-Key header

@@ -24,6 +24,8 @@ jobs:
         run: npm run lint
       - name: Check formatting
         run: npm run format:check
+      - name: Check spec classification
+        run: npm test
 
   commitlint:
     name: Commitlint
